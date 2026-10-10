@@ -109,7 +109,8 @@ def chercher_commande(numero: str = "", email: str = "") -> dict:
     return {"commandes": [dict(r) for r in rows]} if rows else {"commandes": [], "note": "Aucune commande trouvée."}
 
 def chercher_faq(question: str) -> dict:
-    return {"passages": bm25(question) or ["Aucun passage pertinent dans la FAQ."]}
+    return {"passages": bm25(question) or ["Aucun passage pertinent dans la FAQ."],
+            "consigne": "Passages en français : rédige la réponse dans la langue de l'e-mail du client, pas dans celle des passages."}
 
 def transferer_humain(motif: str, priorite: str = "normale") -> dict:
     return {"transfere": True, "ticket": f"ESC-{abs(hash(motif)) % 10000:04d}",

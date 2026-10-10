@@ -22,13 +22,14 @@ Chaque appel d'outil est affiché : on voit ce que l'agent a vérifié avant d'�
 
 ## Résultats mesurés
 
-Jeu d'évaluation : 16 e-mails réalistes (`data/evals.json`), dont un en anglais. On note l'action, pas le style : outils attendus appelés, bonne décision d'escalade, langue de réponse.
+Jeu d'évaluation : 17 e-mails réalistes (`data/evals.json`), dont deux en anglais. On note l'action, pas le style : outils attendus appelés, bonne décision d'escalade, mots exigés dans le brouillon, motifs interdits absents. La langue de réponse est vérifiée indirectement : pour un e-mail en anglais, le brouillon doit contenir un mot anglais précis (« refund », « return »).
 
 | Version | Score | Ce qui a changé |
 |---|---|---|
 | v1 | 15/16 | colis non reçu transféré sans vérifier la commande ([journal](runs/eval-2026-10-02-v1.log)) |
 | v2 | 16/16 | règle : vérifier la commande avant tout transfert. Relecture des brouillons : repéré une adresse de retour inventée et une réponse en français à un client anglophone (corrigés en v3) ([journal](runs/eval-2026-10-02-v2.log)) |
-| v3 | 16/16 | FAQ complétée (procédure de retour), règles sur la langue et sur ce que l'agent ne peut pas faire, critère de langue ajouté à l'évaluation ([journal](runs/eval-2026-10-02.log)) |
+| v3 | 16/16 | FAQ complétée (procédure de retour), règles sur la langue et sur ce que l'agent ne peut pas faire, critère de langue ajouté à l'évaluation (mot anglais exigé dans la réponse à l'e-mail anglais) ([journal](runs/eval-2026-10-02.log)) |
+| v4 | 17/17 | cas de régression : un client anglophone demande où renvoyer un article ; le brouillon ne doit contenir aucune adresse postale (l'adresse inventée de v2). Ce cas a d'abord échoué sur la langue (réponse en français, entraînée par les passages de FAQ en français) : `chercher_faq` renvoie désormais une consigne de langue avec ses passages ([journal](runs/eval-2026-10-10.log)) |
 
 Modèle : `openai/gpt-oss-120b` via Groq, température 0. Un modèle reste non déterministe : l'évaluation rejoue une fois chaque cas raté et affiche les deux scores (premier essai / après nouvelle tentative). Les journaux complets, brouillons compris, sont dans `runs/`.
 
@@ -41,7 +42,7 @@ python3 test_outils.py                 # outils seuls, sans clé ni réseau
 export GROQ_API_KEY=...
 python3 agent.py --exemple 4           # un e-mail du jeu d'évaluation
 python3 agent.py mon-email.txt         # ou un e-mail en texte brut
-python3 eval.py                        # les 16 cas, journal dans runs/
+python3 eval.py                        # les 17 cas, journal dans runs/
 ```
 
 Tout fournisseur compatible OpenAI fonctionne (Mistral, OpenAI, un modèle local) :
@@ -58,7 +59,7 @@ Tout fournisseur compatible OpenAI fonctionne (Mistral, OpenAI, un modèle local
 
 - Démo : pas de connexion à une vraie boîte mail (IMAP, Gmail, Outlook) ni à un vrai back-office (Shopify, WooCommerce, Prestashop). Ce sont des adaptateurs à brancher sur les deux fonctions d'outil.
 - Les brouillons peuvent encore paraphraser un détail d'interface ou annoncer une pièce jointe que le conseiller devra ajouter. C'est pour cela que la relecture humaine n'est pas optionnelle.
-- 16 cas d'évaluation couvrent les situations courantes, pas toutes.
+- 17 cas d'évaluation couvrent les situations courantes, pas toutes.
 
 ## Adapter à votre activité
 
@@ -74,7 +75,7 @@ An AI agent that reads customer-service e-mails, checks the order and the store 
 
 **Escalates instead of answering** on legal threats, GDPR requests, demands for a manager, unknown orders, "delivered but not received" parcels, and requests from an address that does not match the order (no order data disclosed).
 
-**Measured** — 16 realistic e-mails, scored on action (expected tools called, correct escalation, reply language), not prose. v1 15/16, v3 16/16 with `openai/gpt-oss-120b` on Groq at temperature 0; failed cases are retried once and both scores reported. Full logs, drafts included, in `runs/`.
+**Measured** — 17 realistic e-mails, scored on action (expected tools called, correct escalation, required words present, forbidden patterns such as a postal address absent), not prose. Reply language is checked indirectly: replies to English e-mails must contain a specific English word. v1 15/16, v3 16/16, v4 17/17 with `openai/gpt-oss-120b` on Groq at temperature 0; failed cases are retried once and both scores reported. Full logs, drafts included, in `runs/`.
 
 **Run** — Python 3.9+, no dependencies, free Groq key. `python3 test_outils.py` (no key needed), `python3 agent.py --exemple 4`, `python3 eval.py`. Any OpenAI-compatible provider works via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
 

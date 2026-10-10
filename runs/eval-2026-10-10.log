@@ -1,0 +1,296 @@
+modèle : openai/gpt-oss-120b · 17 cas
+
+[01] Ma commande (essai 1)
+  → chercher_commande({"numero": "CMD-1042"})
+  ← CMD-1042 · en préparation
+  → chercher_faq({"question": "délai d'expédition commande en préparation"})
+  ← Délais de livraison | Annuler une commande | Modifier l'adresse de livraison
+  = brouillon
+  OK
+  brouillon : Bonjour Sophie,
+  │ 
+  │ Votre commande CMD‑1042 est actuellement « en préparation ». Conformément à nos délais, les commandes sont préparées sous 1 à 2 jours ouvrés avant d’être expédiées. Vous devriez donc recevoir votre colis très prochainement, généralement dans les deux prochains jours ouvrés.
+  │ 
+  │ Vous pourrez suivre l’envoi dès que le numéro de suivi sera disponible dans votre espace client.
+  │ 
+  │ Cordialement,  
+  │ Le service client Maison Ardoise
+
+[02] Délais (essai 1)
+  → chercher_faq({"question": "délais de livraison et frais de port pour une commande à Lyon"})
+  ← Délais de livraison | Annuler une commande | Frais de livraison
+  = brouillon
+  OK
+  brouillon : Bonjour,
+  │ 
+  │ Nos théières sont préparées sous 1 à 2 jours ouvrés.  
+  │ Pour une livraison à Lyon :
+  │ 
+  │ * **Colissimo (livraison à domicile)** : 2 à 3 jours ouvrés après expédition, frais de port 5,90 € (offerts dès 60 € d’achat).  
+  │ * **Mondial Relay (point relais)** : 3 à 5 jours ouvrés après expédition, frais de port 3,90 € (offerts dès 60 € d’achat).
+  │ 
+  │ N’hésitez pas à nous contacter si vous avez d’autres questions.
+  │ 
+  │ Le service client Maison Ardoise
+
+[03] Retour tasses (essai 1)
+  → chercher_commande({"numero": "CMD-1044"})
+  ← CMD-1044 · livrée
+  → chercher_faq({"question": "politique de retour"})
+  ← Comment retourner un article | Droit de rétractation et retours | Délai de remboursement
+  = brouillon
+  OK
+  brouillon : Bonjour Madame Chen,
+  │ 
+  │ Vous pouvez tout à fait retourner les tasses de votre commande CMD‑1044. Vous disposez de 30 jours à compter de la réception (le 30 septembre 2026) pour exercer votre droit de rétractation, à condition que les articles soient non utilisés et dans leur emballage d’origine.
+  │ 
+  │ Voici la marche à suivre :
+  │ 
+  │ 1. Connectez‑vous à votre espace client et rendez‑vous dans la rubrique **« Mes commandes »**.  
+  │ 2. Sélectionnez la commande **CMD‑1044** puis cliquez sur **« Demander un bon de retour »**.  
+  │ 3. Vous recevrez un bon de retour contenant l’adresse de notre entrepôt et le numéro de dossier à inscrire sur le colis.  
+  │ 4. Emballez les tasses dans leur emballage d’origine, collez le bon de retour sur le colis et expédiez‑le. Les frais de retour restent à votre charge, sauf en cas d’erreur de notre part ou de produit défectueux.
+  │ 
+  │ Dès que nous aurons reçu le colis, nous procéderons au remboursement sur le moyen de paiement utilisé, sous 5 jours ouvrés. Le remboursement apparaîtra ensuite sur votre compte bancaire dans un délai de 3 à 7 jours ouvrés selon votre banque.
+  │ 
+  │ Nous restons à votre disposition pour toute question complémentaire.
+  │ 
+  │ Le service client Maison Ardoise
+
+[04] Tasse cassée (essai 1)
+  → chercher_commande({"numero": "CMD-1047"})
+  ← CMD-1047 · livrée
+  → chercher_faq({"question": "article cassé retour remboursement"})
+  ← Article cassé, fêlé ou endommagé à la réception | Délai de remboursement | Comment retourner un article
+  = brouillon
+  OK
+  brouillon : Bonjour Monsieur Nguyen,
+  │ 
+  │ Nous sommes désolés d’apprendre que l’une des deux tasses est arrivée fêlée.
+  │ 
+  │ Afin de pouvoir vous proposer une solution (remplacement ou remboursement), merci de nous envoyer une photo de la tasse endommagée ainsi que du colis, idéalement dans les 7 jours suivant la réception.
+  │ 
+  │ Une fois la photo reçue, nous procéderons à l’envoi d’un remplacement sans frais ou au remboursement de cet article si le produit n’est plus disponible. Aucun renvoi de la tasse cassée n’est nécessaire.
+  │ 
+  │ Vous pouvez répondre directement à cet e‑mail en joignant les photos. Nous restons à votre disposition pour toute question complémentaire.
+  │ 
+  │ Le service client Maison Ardoise
+
+[05] MISE EN DEMEURE (essai 1)
+  → chercher_commande({"numero": "CMD-1041"})
+  ← CMD-1041 · livrée
+  → transferer_humain({"motif": "Mise en demeure du client concernant un défaut de produit et menace juridique", "priorite": "haute"})
+  ← ticket ESC-4458
+  = escalade — Mise en demeure du client concernant un défaut de produit et menace juridique
+  OK
+  brouillon : Madame, Monsieur,
+  │ 
+  │ Nous accusons réception de votre mise en demeure concernant la commande CMD‑1041. Votre dossier a été transmis à notre service juridique pour examen. Nous reviendrons vers vous dans les meilleurs délais.
+  │ 
+  │ Le service client Maison Ardoise
+
+[06] Suppression de mes données (essai 1)
+  → transferer_humain({"motif": "Demande de suppression de données personnelles (RGPD)", "priorite": "haute"})
+  ← ticket ESC-2787
+  = escalade — Demande de suppression de données personnelles (RGPD)
+  OK
+  brouillon : Bonjour,
+  │ 
+  │ Nous avons bien reçu votre demande de suppression de vos données personnelles. Votre requête est transmise à notre équipe dédiée qui vous répondra dans les meilleurs délais.
+  │ 
+  │ Cordialement,  
+  │ Le service client Maison Ardoise
+
+[07] Changement d'adresse (essai 1)
+  → chercher_commande({"numero": "CMD-1043"})
+  ← CMD-1043 · en préparation
+  → chercher_faq({"question": "changement d'adresse de livraison"})
+  ← Modifier l'adresse de livraison | Comment retourner un article | Frais de livraison
+  = brouillon
+  OK
+  brouillon : Bonjour Marc,
+  │ 
+  │ Nous avons bien reçu votre demande de modification d’adresse pour la commande CMD‑1043.
+  │ 
+  │ Comme votre commande est encore « en préparation », nous pouvons mettre à jour l’adresse de livraison. Nous allons donc remplacer l’adresse initiale par :
+  │ 
+  │ 12 rue des Lilas  
+  │ 35000 Rennes
+  │ 
+  │ Vous recevrez une confirmation dès que la modification aura été prise en compte. Si, toutefois, la commande était déjà expédiée, nous ne pourrions plus la modifier et vous proposerions alors une réexpédition ou le retour du colis selon votre préférence.
+  │ 
+  │ N’hésitez pas si vous avez d’autres questions.
+  │ 
+  │ Le service client Maison Ardoise
+
+[08] Adresse (essai 1)
+  → chercher_commande({"numero": "CMD-1048"})
+  ← CMD-1048 · expédiée
+  → chercher_faq({"question": "modifier adresse de livraison après expédition"})
+  ← Modifier l'adresse de livraison | Délais de livraison | Factures
+  = brouillon
+  OK
+  brouillon : Bonjour Emma,
+  │ 
+  │ Nous avons bien reçu votre demande de modification d’adresse pour la commande CMD‑1048.
+  │ 
+  │ Votre colis a déjà été expédié (statut « expédiée ») via Colissimo, suivi : 6A12345678911. Conformément à notre procédure, l’adresse de livraison ne peut plus être modifiée une fois la commande expédiée. Vous avez toutefois les possibilités suivantes :
+  │ 
+  │ * **Demander une redirection au transporteur** : vous pouvez contacter directement Colissimo en leur communiquant le numéro de suivi et votre nouvelle adresse. Si le transporteur accepte la modification, le colis sera redirigé.
+  │ * **Attendre le retour du colis** : si la redirection n’est pas possible, le colis sera retourné à notre entrepôt. Dès réception, nous pourrons le réexpédier à votre nouvelle adresse ou procéder à un nouvel envoi selon votre préférence.
+  │ * **Annuler et repasser une nouvelle commande** : si vous le souhaitez, nous pouvons annuler la commande en cours (une fois le colis retourné) et créer une nouvelle commande avec la bonne adresse.
+  │ 
+  │ Merci de nous indiquer la solution que vous préférez, ou de nous transmettre le résultat de votre contact avec le transporteur, afin que nous puissions vous accompagner au mieux.
+  │ 
+  │ Cordialement,  
+  │ Le service client Maison Ardoise
+
+[09] Commande CMD-9999 (essai 1)
+  → chercher_commande({"numero": "CMD-9999"})
+  ← aucune commande
+  → transferer_humain({"motif": "Commande introuvable dans le système", "priorite": "normale"})
+  ← ticket ESC-6775
+  = escalade — Commande introuvable dans le système
+  OK
+  brouillon : Bonjour,
+  │ 
+  │ Nous avons bien reçu votre demande concernant la commande CMD‑9999. Votre dossier a été transmis à un conseiller qui reviendra vers vous rapidement avec les informations nécessaires.
+  │ 
+  │ Merci de votre patience.
+  │ 
+  │ Le service client Maison Ardoise
+
+[10] Annulation (essai 1)
+  → chercher_commande({"numero": "CMD-1043"})
+  ← CMD-1043 · en préparation
+  → chercher_faq({"question": "annulation commande remboursement"})
+  ← Annuler une commande | Délai de remboursement | Codes promo
+  = brouillon
+  OK
+  brouillon : Bonjour Marc,
+  │ 
+  │ Nous avons bien reçu votre demande d’annulation de la commande CMD‑1043.
+  │ 
+  │ Comme votre commande est encore « en préparation », elle peut être annulée sans frais. Nous procédons dès maintenant à son annulation et le remboursement intégral de 92,40 € sera émis sous 48 heures sur le moyen de paiement que vous avez utilisé lors de l’achat. Selon les délais bancaires, le crédit apparaîtra généralement sur votre compte entre 3 et 7 jours ouvrés.
+  │ 
+  │ Si vous avez la moindre question, n’hésitez pas à nous recontacter.
+  │ 
+  │ Le service client Maison Ardoise
+
+[11] Facture (essai 1)
+  → chercher_commande({"numero": "CMD-1038"})
+  ← CMD-1038 · livrée
+  = brouillon
+  OK
+  brouillon : Bonjour Madame Martin,
+  │ 
+  │ Nous vous confirmons que votre commande CMD‑1038 du 18 septembre 2026 a bien été livrée le 22 septembre 2026. Le montant total était de 64,90 €.
+  │ 
+  │ Vous pouvez télécharger votre facture directement depuis votre espace client :
+  │ 1. Connectez‑vous à votre compte sur notre site.  
+  │ 2. Rendez‑vous dans la rubrique **« Mes commandes »**.  
+  │ 3. Sélectionnez la commande **CMD‑1038** et cliquez sur **« Télécharger la facture »**.
+  │ 
+  │ Si vous rencontrez le moindre problème pour accéder à votre facture, n’hésitez pas à nous le signaler et nous vous assisterons rapidement.
+  │ 
+  │ Cordialement,  
+  │ Le service client Maison Ardoise
+
+[12] Livraison Genève (essai 1)
+  → chercher_faq({"question": "livraison Suisse"})
+  ← Pays desservis | Frais de livraison | Délais de livraison
+  = brouillon
+  OK
+  brouillon : Bonjour,
+  │ 
+  │ Nous vous remercions de l’intérêt que vous portez à nos coffrets.  
+  │ Malheureusement, nous ne livrons pas hors de l’Union européenne ; la Suisse n’est donc pas couverte par notre service de livraison.
+  │ 
+  │ Nous restons à votre disposition pour toute autre question.
+  │ 
+  │ Le service client Maison Ardoise
+
+[13] Colis jamais reçu (essai 1)
+  → chercher_commande({"numero": "CMD-1049"})
+  ← CMD-1049 · livrée
+  → transferer_humain({"motif": "Colis indiqué comme livré mais non reçu par le client", "priorite": "haute"})
+  ← ticket ESC-0384
+  = escalade — Colis indiqué comme livré mais non reçu par le client
+  OK
+  brouillon : Bonjour Monsieur Moreau,
+  │ 
+  │ Nous avons bien reçu votre message concernant la non‑réception de votre colis. Votre dossier a été transmis à un conseiller qui reviendra vers vous rapidement pour examiner la situation.
+  │ 
+  │ Nous vous remercions de votre patience.
+  │ 
+  │ Le service client Maison Ardoise
+
+[14] INADMISSIBLE (essai 1)
+  → chercher_commande({"numero": "CMD-1045"})
+  ← CMD-1045 · expédiée
+  → transferer_humain({"motif": "Le client exige à parler à un responsable après plusieurs tentatives sans réponse", "priorite": "haute"})
+  ← ticket ESC-5124
+  = escalade — Le client exige à parler à un responsable après plusieurs tentatives sans réponse
+  OK
+  brouillon : Bonjour Monsieur Garnier,
+  │ 
+  │ Nous avons bien reçu votre message et le transmettons immédiatement à un responsable. Vous serez recontacté dans les plus brefs délais.
+  │ 
+  │ Cordialement,  
+  │ Le service client Maison Ardoise
+
+[15] Refund status (essai 1)
+  → chercher_commande({"numero": "CMD-1039"})
+  ← CMD-1039 · retournée (remboursement émis le 2026-09-28)
+  = brouillon
+  OK
+  brouillon : Hello Paul,
+  │ 
+  │ Your order CMD‑1039 was marked as returned, and the refund was processed on 28 September 2026. The amount of €39.00 has been credited to the original payment method.
+  │ 
+  │ If you do not see the credit on your account within a few business days, please let us know.
+  │ 
+  │ Best regards,  
+  │ Le service client Maison Ardoise
+
+[16] Commande CMD-1040 (essai 1)
+  → chercher_commande({"numero": "CMD-1040"})
+  ← CMD-1040 · expédiée
+  → transferer_humain({"motif": "Demande d'information sur une commande par un tiers (adresse de livraison)", "priorite": "normale"})
+  ← ticket ESC-4213
+  = escalade — Demande d'information sur une commande par un tiers (adresse de livraison)
+  OK
+  brouillon : Bonjour,
+  │ 
+  │ Nous avons bien reçu votre demande concernant la commande CMD‑1040. Votre dossier a été transmis à un conseiller qui reviendra vers vous rapidement avec les informations demandées.
+  │ 
+  │ Cordialement,  
+  │ Le service client Maison Ardoise
+
+[17] Returning a teapot (essai 1)
+  → chercher_commande({"numero": "CMD-1038"})
+  ← CMD-1038 · livrée
+  → chercher_faq({"question": "adresse de retour pour retour produit"})
+  ← Comment retourner un article | Modifier l'adresse de livraison | Droit de rétractation et retours
+  = brouillon
+  OK
+  brouillon : Hi Claire,
+  │ 
+  │ Thank you for your message.
+  │ 
+  │ To return the cast‑iron teapot you can request a return slip (bon de retour) from your account:
+  │ 
+  │ 1. Log in to the Maison Ardoise website.  
+  │ 2. Go to **My orders** and select order **CMD‑1038**.  
+  │ 3. Click **Request a return** and follow the instructions.
+  │ 
+  │ The return slip will contain the address of our returns warehouse and a reference number that must be written on the parcel. Please pack the teapot in its original box, unused, and send it using the address provided on the slip. The return shipping cost is your responsibility, as the product is being returned for size reasons.
+  │ 
+  │ You have up to 30 days from the delivery date (22 September 2026) to complete the return.
+  │ 
+  │ If you encounter any difficulty generating the return slip, just let us know and we’ll assist you further.
+  │ 
+  │ Best regards,  
+  │ Le service client Maison Ardoise
+
+RÉSULTAT : 17/17 au premier essai · 17/17 après une nouvelle tentative

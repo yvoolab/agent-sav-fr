@@ -5,7 +5,7 @@ On note l'ACTION, pas le style : les outils attendus ont-ils été appelés,
 l'escalade est-elle la bonne, le brouillon contient-il les mots exigés ? Un modèle à température 0 reste non déterministe,
 donc chaque cas raté est rejoué une fois ; le journal distingue les deux scores.
 """
-import json, sys, time
+import json, re, sys, time
 from datetime import date
 from pathlib import Path
 import agent
@@ -18,6 +18,9 @@ def juger(r: dict, attendu: dict) -> list:
     for mot in attendu.get("contient", []):
         if mot.lower() not in r["brouillon"].lower():
             err.append(f"brouillon sans « {mot} »")
+    for motif in attendu.get("interdit", []):
+        if m := re.search(motif, r["brouillon"], re.I):
+            err.append(f"brouillon avec « {m.group(0).strip()} » (interdit)")
     return err
 
 def main():
