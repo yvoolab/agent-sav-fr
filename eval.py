@@ -35,8 +35,12 @@ def main():
         email = agent.format_email(c)
         for essai in (1, 2):
             out(f"\n[{i:02d}] {c['objet']} (essai {essai})")
-            r = agent.traiter(email, trace=out)
-            err = juger(r, c["attendu"])
+            # Le verdict est posé sur un span parent : dans Sentry, on filtre les traces par eval.ok.
+            with agent.span("eval.case", f"eval cas {i:02d}", **{"eval.case": i, "eval.essai": essai}) as s:
+                r = agent.traiter(email, trace=out)
+                err = juger(r, c["attendu"])
+                s.set_attribute("eval.ok", not err)
+                s.set_attribute("eval.erreurs", " ; ".join(err))
             out(f"  = {r['action']}" + (f" — {r['motif']}" if r["motif"] else ""))
             out("  " + ("OK" if not err else "ÉCHEC : " + " ; ".join(err)))
             if essai == 1:
