@@ -14,3 +14,30 @@ assert agent.bm25("tasse fêlée")[0].startswith("## Article cassé")
 assert agent.bm25("xyzzy") == []
 assert agent.transferer_humain("test", "haute")["transfere"] is True
 print("outils : OK")
+
+# Boucle agent sans clé ni réseau : modèle scripté, traces désactivées (span() doit rester neutre).
+assert not agent.TRACE
+script = iter([
+    {"tool_calls": [{"id": "a", "function": {"name": "chercher_commande", "arguments": '{"numero": "CMD-1042"}'}},
+                    {"id": "b", "function": {"name": "outil_inconnu", "arguments": "{}"}}]},
+    {"content": "Bonjour, votre commande est en préparation."},
+])
+agent.llm = lambda messages: next(script)
+r = agent.traiter("De : x@example.com\nObjet : test\n\nOù est CMD-1042 ?", trace=lambda s: None)
+assert r == {"action": "brouillon", "outils": ["chercher_commande", "outil_inconnu"], "motif": None,
+             "brouillon": "Bonjour, votre commande est en préparation."}, r
+print("boucle agent : OK")
+
+# Précondition : transfert refusé tant que la commande citée n'a pas été vérifiée, accepté ensuite.
+script = iter([
+    {"tool_calls": [{"id": "a", "function": {"name": "transferer_humain", "arguments": '{"motif": "tiers", "priorite": "normale"}'}}]},
+    {"tool_calls": [{"id": "b", "function": {"name": "chercher_commande", "arguments": '{"numero": "CMD-1040"}'}}]},
+    {"tool_calls": [{"id": "c", "function": {"name": "transferer_humain", "arguments": '{"motif": "tiers", "priorite": "normale"}'}}]},
+    {"content": "Bien reçu."},
+])
+vu = []
+r = agent.traiter("De : inconnu.x@example.com\nObjet : CMD-1040\n\nSuivi de CMD-1040 ?", trace=vu.append)
+assert r["action"] == "escalade" and r["outils"] == ["transferer_humain", "chercher_commande", "transferer_humain"], r
+assert "Transfert refusé" in vu[1] and "ticket" in vu[5], vu
+print("précondition de transfert : OK")
+

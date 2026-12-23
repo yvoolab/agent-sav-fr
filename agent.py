@@ -7,7 +7,7 @@ Trois outils, un seul modèle, une boucle courte :
   transferer_humain  -> escalade vers un conseiller, avec motif et priorité
 Le brouillon n'est jamais envoyé : un conseiller le relit. Python 3.9+, stdlib seule.
 """
-import argparse, csv, json, math, os, re, sqlite3, sys, time, unicodedata, urllib.error, urllib.request
+import argparse, contextlib, csv, json, math, os, re, sqlite3, sys, time, unicodedata, urllib.error, urllib.request
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -17,6 +17,50 @@ BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1")
 API_KEY = os.environ.get("LLM_API_KEY") or os.environ.get("GROQ_API_KEY", "")
 MODEL = os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
 MAX_STEPS = 6
+
+# ---------- traces (optionnel) ----------
+# Sentry Agent Tracing : actif seulement si sentry-sdk est installé ET SENTRY_DSN défini.
+# Sans cela, span() ne fait rien et l'agent reste en stdlib seule.
+# Le contenu (e-mail, brouillon, résultats d'outils) n'est joint que si SENTRY_CONTENU=1 :
+# un e-mail client est une donnée personnelle, on ne l'exporte pas par défaut.
+AGENT = "Agent SAV"
+PROVIDER = re.sub(r"^api\.", "", BASE_URL.split("/")[2]).split(".")[0]  # api.groq.com -> groq
+try:
+    import sentry_sdk
+except ImportError:
+    sentry_sdk = None
+TRACE = bool(sentry_sdk and os.environ.get("SENTRY_DSN"))
+CONTENU = TRACE and os.environ.get("SENTRY_CONTENU") == "1"
+if TRACE:
+    sentry_sdk.init(traces_sample_rate=1.0)  # DSN et SENTRY_RELEASE lus dans l'environnement
+
+class _Muet:
+    status = None
+    def set_attribute(self, *a): pass
+
+@contextlib.contextmanager
+def span(op: str, nom: str, **attrs):
+    """Ouvre un span Sentry. op = gen_ai.invoke_agent | gen_ai.chat | gen_ai.execute_tool | autre."""
+    if not TRACE:
+        yield _Muet()
+        return
+    a = {"sentry.op": op, **attrs}
+    if op.startswith("gen_ai."):
+        a.update({"gen_ai.operation.name": op[7:], "gen_ai.agent.name": AGENT})
+    with sentry_sdk.start_span(name=nom, attributes=a) as s:
+        yield s
+
+def parts(m: dict) -> dict:
+    """Message au format OpenAI -> format gen_ai (role + parts) attendu par Sentry."""
+    if m["role"] == "tool":
+        return {"role": "tool", "parts": [{"type": "tool_call_response", "id": m["tool_call_id"], "response": m["content"]}]}
+    p = [{"type": "text", "content": m["content"]}] if m.get("content") else []
+    p += [{"type": "tool_call", "id": c["id"], "name": c["function"]["name"], "arguments": c["function"]["arguments"]}
+          for c in m.get("tool_calls") or []]
+    return {"role": m["role"], "parts": p}
+
+def jdump(x) -> str:
+    return json.dumps(x, ensure_ascii=False)
 
 SYSTEM = """Tu es l'agent du service client de Maison Ardoise, boutique en ligne (fictive) de thé et d'articles en grès. Tu traites un e-mail client et tu prépares un brouillon de réponse qu'un conseiller relira avant envoi.
 
@@ -40,7 +84,7 @@ TOOLS = [
         "name": "chercher_faq",
         "description": "Recherche dans la FAQ et les conditions de vente de la boutique. Renvoie les 3 passages les plus pertinents.",
         "parameters": {"type": "object", "properties": {
-            "question": {"type": "string", "description": "La question, en quelques mots"}},
+            "question": {"type": "string", "description": "La question, en quelques mots, toujours en français (recherche lexicale sur une FAQ en français), même si le client écrit dans une autre langue"}},
             "required": ["question"]}}},
     {"type": "function", "function": {
         "name": "transferer_humain",
@@ -124,51 +168,105 @@ def llm(messages: list) -> dict:
     body = json.dumps({"model": MODEL, "messages": messages, "tools": TOOLS, "temperature": 0}).encode()
     req = urllib.request.Request(BASE_URL.rstrip("/") + "/chat/completions", body, {
         "Authorization": "Bearer " + API_KEY, "Content-Type": "application/json", "User-Agent": "agent-sav-fr"})
-    for attempt in range(5):
-        try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                return json.load(r)["choices"][0]["message"]
-        except urllib.error.HTTPError as e:
-            if e.code not in (429, 500, 502, 503) or attempt == 4:
-                raise RuntimeError(f"LLM HTTP {e.code}: {e.read()[:300]!r}")
-            time.sleep(float(e.headers.get("retry-after") or 2 ** attempt))
+    with span("gen_ai.chat", f"chat {MODEL}", **{"gen_ai.request.model": MODEL, "gen_ai.provider.name": PROVIDER}) as s:
+        if CONTENU:
+            s.set_attribute("gen_ai.system_instructions", messages[0]["content"])
+            s.set_attribute("gen_ai.input.messages", jdump([parts(m) for m in messages[1:]]))
+        attente = 0.0
+        for attempt in range(5):
+            try:
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    data = json.load(r)
+                    restant = r.headers.get("x-ratelimit-remaining-tokens")
+                break
+            except urllib.error.HTTPError as e:
+                if e.code not in (429, 500, 502, 503) or attempt == 4:
+                    raise RuntimeError(f"LLM HTTP {e.code}: {e.read()[:300]!r}")
+                pause = float(e.headers.get("retry-after") or 2 ** attempt)
+                attente += pause
+                # Sans ces deux attributs, une attente de quota ressemble à un modèle lent.
+                s.set_attribute("llm.retries", attempt + 1)
+                s.set_attribute("llm.retry_wait_s", attente)
+                time.sleep(pause)
+        choix, u = data["choices"][0], data.get("usage") or {}
+        if restant and restant.isdigit():
+            s.set_attribute("llm.ratelimit_remaining_tokens", int(restant))
+        s.set_attribute("gen_ai.response.model", data.get("model") or MODEL)
+        s.set_attribute("gen_ai.response.finish_reasons", jdump([choix.get("finish_reason")]))
+        s.set_attribute("gen_ai.usage.input_tokens", u.get("prompt_tokens", 0))
+        s.set_attribute("gen_ai.usage.output_tokens", u.get("completion_tokens", 0))
+        cache = (u.get("prompt_tokens_details") or {}).get("cached_tokens")
+        if cache is not None:
+            s.set_attribute("gen_ai.usage.cache_read.input_tokens", cache)
+        for k, v in u.items():  # Groq détaille queue_time, prompt_time, completion_time, total_time
+            if k.endswith("_time") and isinstance(v, (int, float)):
+                s.set_attribute("llm." + k, v)
+        if CONTENU:
+            s.set_attribute("gen_ai.output.messages", jdump([parts({"role": "assistant", **choix["message"]})]))
+        return choix["message"]
 
 def short(result: dict) -> str:
     if "commandes" in result:
         c = result["commandes"]
         return "aucune commande" if not c else "; ".join(f"{x['numero']} · {x['statut']}" for x in c)
     if "passages" in result:
-        return " | ".join(p.splitlines()[0][3:] for p in result["passages"])
+        return " | ".join(p.splitlines()[0].removeprefix("## ") for p in result["passages"])
     if result.get("transfere"):
         return "ticket " + result["ticket"]
     return json.dumps(result, ensure_ascii=False)[:120]
 
 def traiter(email: str, trace=print) -> dict:
     """Traite un e-mail. Renvoie {action, outils, motif, brouillon}."""
+    with span("gen_ai.invoke_agent", f"invoke_agent {AGENT}", **{"gen_ai.request.model": MODEL}) as s:
+        if CONTENU:
+            s.set_attribute("gen_ai.input.messages", jdump([parts({"role": "user", "content": email})]))
+        r = _boucle(email, trace)
+        s.set_attribute("agent.action", r["action"])
+        s.set_attribute("agent.outils", ",".join(r["outils"]))
+        s.set_attribute("agent.appels_modele", r.pop("appels_modele"))
+        if CONTENU:
+            s.set_attribute("gen_ai.output.messages", jdump([parts({"role": "assistant", "content": r["brouillon"]})]))
+        return r
+
+def _boucle(email: str, trace) -> dict:
     system = SYSTEM + f"\n\nDate du jour : {date.today().isoformat()}."
     messages = [{"role": "system", "content": system}, {"role": "user", "content": email}]
     appels, motif = [], None
-    for _ in range(MAX_STEPS):
+    for etape in range(1, MAX_STEPS + 1):
         msg = llm(messages)
         calls = msg.get("tool_calls") or []
         if not calls:
-            return {"action": "escalade" if motif else "brouillon", "outils": appels,
+            return {"action": "escalade" if motif else "brouillon", "outils": appels, "appels_modele": etape,
                     "motif": motif, "brouillon": (msg.get("content") or "").strip()}
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
         for c in calls:
-            name = c["function"]["name"]
-            try:
-                args = json.loads(c["function"]["arguments"] or "{}")
-                result = IMPLS[name](**args)
-            except (KeyError, TypeError, json.JSONDecodeError) as e:
-                result = {"erreur": f"appel invalide : {e}"}
+            name, args = c["function"]["name"], {}
+            with span("gen_ai.execute_tool", f"execute_tool {name}", **{"gen_ai.tool.name": name}) as s:
+                try:
+                    args = json.loads(c["function"]["arguments"] or "{}")
+                    if name == "transferer_humain" and "chercher_commande" not in appels and re.search(r"CMD-\d+", email, re.I):
+                        # Règle 2 du prompt, tenue ici par le code : pas de transfert d'un dossier non vérifié.
+                        raise PermissionError("commande citée mais non vérifiée")
+                    result = IMPLS[name](**args)
+                except PermissionError as e:
+                    result = {"erreur": f"Transfert refusé : {e}. Appelle d'abord chercher_commande, puis transfère."}
+                    s.status = "error"
+                    s.set_attribute("error.type", "precondition")
+                except (KeyError, TypeError, json.JSONDecodeError) as e:
+                    result = {"erreur": f"appel invalide : {e}"}
+                    s.status = "error"  # outil inconnu ou arguments invalides : visible dans « Tool Errors »
+                    s.set_attribute("error.type", type(e).__name__)
+                if CONTENU:
+                    s.set_attribute("gen_ai.tool.call.arguments", c["function"]["arguments"] or "{}")
+                    s.set_attribute("gen_ai.tool.call.result", jdump(result))
             appels.append(name)
             if name == "transferer_humain":
                 motif = args.get("motif")
             trace(f"  → {name}({json.dumps(args, ensure_ascii=False)})")
             trace(f"  ← {short(result)}")
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result, ensure_ascii=False)})
-    return {"action": "escalade", "outils": appels, "motif": f"limite de {MAX_STEPS} étapes atteinte", "brouillon": ""}
+    return {"action": "escalade", "outils": appels, "appels_modele": MAX_STEPS,
+            "motif": f"limite de {MAX_STEPS} étapes atteinte", "brouillon": ""}
 
 def format_email(e: dict) -> str:
     return f"De : {e['de']}\nObjet : {e['objet']}\n\n{e['corps']}"
